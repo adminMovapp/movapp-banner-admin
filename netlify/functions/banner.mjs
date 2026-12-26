@@ -1,25 +1,26 @@
 // Proxy entre el panel y movapp-backend.
-// La API key (BANNER_ADMIN_API_KEY) vive solo en las variables de Netlify:
+// Exige la cookie de sesión del panel (ver login.mjs) y agrega la API key
+// (BANNER_ADMIN_API_KEY), que vive solo en las variables de Netlify:
 // el navegador nunca la ve.
 //
 // Variables de entorno (Netlify > Site configuration > Environment variables):
-//   BACKEND_URL           p. ej. https://api.movapp.org  (sin barra final)
-//   BANNER_ADMIN_API_KEY  mismo valor que en el backend
+//   BACKEND_URL            p. ej. https://api-stage.movapp.com.mx  (sin barra final)
+//   BANNER_ADMIN_API_KEY   mismo valor que en el backend
+//   BANNER_ADMIN_PASSWORD  contraseña de acceso al panel
+import { hasValidSession, json } from '../lib/session.mjs';
 
 const TIMEOUT_MS = 10000;
-
-const json = (status, body) =>
-   new Response(JSON.stringify(body), {
-      status,
-      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-   });
 
 export default async (req) => {
    const backendUrl = process.env.BACKEND_URL?.replace(/\/+$/, '');
    const apiKey = process.env.BANNER_ADMIN_API_KEY;
-   if (!backendUrl || !apiKey) {
-      console.error('[banner] Falta BACKEND_URL o BANNER_ADMIN_API_KEY');
+   if (!backendUrl || !apiKey || !process.env.BANNER_ADMIN_PASSWORD) {
+      console.error('[banner] Falta BACKEND_URL, BANNER_ADMIN_API_KEY o BANNER_ADMIN_PASSWORD');
       return json(500, { success: false, message: 'Panel sin configurar' });
+   }
+
+   if (!hasValidSession(req)) {
+      return json(401, { success: false, message: 'Sesión expirada. Vuelve a entrar.' });
    }
 
    let init;

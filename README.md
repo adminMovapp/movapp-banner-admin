@@ -2,33 +2,36 @@
 
 Panel interno para encender/apagar el banner que muestran la app y el sitio web de Movapp, y guardar su URL de redirección.
 
-- Astro + Tailwind, sitio estático en Netlify.
-- `netlify/functions/banner.mjs` hace de proxy a `movapp-backend` (`GET` / `PUT /banner`) y agrega el header `x-api-key`. La key nunca llega al navegador.
-- Acceso: protección por contraseña del sitio en Netlify.
+- Astro + Tailwind, sitio estático en Netlify (funciona en el plan gratuito).
+- Acceso con **una contraseña**, guardada solo en la variable de entorno `BANNER_ADMIN_PASSWORD` de Netlify. Sin usuarios ni tabla en BD.
+- `netlify/functions/login.mjs` valida la contraseña y entrega una cookie de sesión firmada (HttpOnly, 8 h).
+- `netlify/functions/banner.mjs` exige esa sesión y hace de proxy a `movapp-backend` (`GET` / `PUT /banner`) agregando el header `x-api-key`. La API key nunca llega al navegador.
 
-## Variables de entorno (Netlify)
+## Variables de entorno (Netlify > Site configuration > Environment variables)
 
 | Variable | Valor |
 |---|---|
-| `BACKEND_URL` | URL base del backend del ambiente, sin barra final |
-| `BANNER_ADMIN_API_KEY` | Igual a `BANNER_ADMIN_API_KEY` del backend |
+| `BANNER_ADMIN_PASSWORD` | Contraseña para entrar al panel (la eliges tú) |
+| `BANNER_ADMIN_API_KEY` | Igual a `BANNER_ADMIN_API_KEY` del backend del ambiente |
+| `BACKEND_URL` | URL base del backend, sin barra final. Stage: `https://api-stage.movapp.com.mx` |
+
+Cambiar `BANNER_ADMIN_PASSWORD` (y redesplegar) cierra todas las sesiones abiertas.
 
 ## Local
 
 ```bash
 npm install
 cp .env.example .env   # completar valores
-npx netlify dev        # sirve el sitio y la función en http://localhost:8888
+npx netlify dev        # sirve el sitio y las funciones en http://localhost:8888
 ```
 
-`npm run dev` sirve solo la página (sin función), útil para trabajar el diseño.
+`npm run dev` sirve solo la página (sin funciones), útil para trabajar el diseño.
 
 ## Despliegue
 
 1. Conectar el repo en Netlify (build `npm run build`, publish `dist`; ya definidos en `netlify.toml`).
-2. Cargar las variables de entorno.
-3. Site configuration > Access & security > Visitor access > Password protection.
-4. Comprobar en ventana privada que `/` y `/api/banner` piden contraseña.
+2. Cargar las tres variables de entorno y redesplegar.
+3. Abrir el sitio: pide la contraseña.
 
 ## Backend
 
