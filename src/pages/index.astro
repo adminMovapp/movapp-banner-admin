@@ -1,0 +1,190 @@
+---
+import '../styles/global.css';
+---
+
+<!doctype html>
+<html lang="es">
+   <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <meta name="robots" content="noindex, nofollow" />
+      <link rel="icon" href="/favicon.ico" />
+      <title>Movapp · Banner</title>
+   </head>
+   <body class="min-h-screen bg-gradient-to-b from-purple_mv/40 to-[#050505] text-white">
+      <main class="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-5 py-10">
+         <img src="/logo-blanco.png" alt="Movapp" class="mx-auto mb-8 h-12 w-auto" />
+
+         <section class="rounded-2xl border border-white/10 bg-[#0d0d0d]/90 p-6 shadow-card sm:p-8">
+            <h1 class="text-xl font-semibold">Banner de app y sitio web</h1>
+            <p class="mt-1 text-sm text-white/60">
+               Encendido: la app y el sitio muestran el banner y al tocarlo abren la URL de redirección.
+            </p>
+
+            <form id="banner-form" class="mt-6 space-y-6" novalidate>
+               <fieldset id="fields" disabled class="space-y-6 disabled:opacity-60">
+                  <div class="flex items-center justify-between gap-4">
+                     <div>
+                        <span id="activo-label" class="block font-medium">Mostrar banner</span>
+                        <span id="estado" class="text-sm text-white/60">Cargando…</span>
+                     </div>
+                     <button
+                        type="button"
+                        id="activo"
+                        role="switch"
+                        aria-checked="false"
+                        aria-labelledby="activo-label"
+                        class="relative inline-flex h-8 w-14 shrink-0 items-center rounded-full bg-gray_mv transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple_mv focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d0d0d] aria-checked:bg-purple_mv"
+                     >
+                        <span
+                           class="knob inline-block h-6 w-6 translate-x-1 rounded-full bg-white shadow transition-transform"
+                        ></span>
+                     </button>
+                  </div>
+
+                  <div>
+                     <label for="url" class="block font-medium">URL de redirección</label>
+                     <input
+                        id="url"
+                        name="url_redireccion"
+                        type="url"
+                        inputmode="url"
+                        maxlength="2048"
+                        placeholder="https://"
+                        autocomplete="off"
+                        aria-describedby="url-help url-error"
+                        class="mt-2 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2.5 text-white placeholder-white/30 outline-none focus:border-purple_mv focus:ring-1 focus:ring-purple_mv aria-[invalid=true]:border-red-400"
+                     />
+                     <p id="url-help" class="mt-1.5 text-xs text-white/50">
+                        Debe empezar con https:// o http://. Obligatoria cuando el banner está encendido.
+                     </p>
+                     <p id="url-error" class="mt-1.5 hidden text-sm text-red-400"></p>
+                  </div>
+
+                  <button
+                     type="submit"
+                     id="guardar"
+                     class="w-full rounded-lg bg-purple_mv px-4 py-2.5 font-semibold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                     Guardar
+                  </button>
+               </fieldset>
+            </form>
+
+            <p id="mensaje" role="status" aria-live="polite" class="mt-4 min-h-[1.25rem] text-sm"></p>
+            <p id="actualizado" class="mt-1 text-xs text-white/40"></p>
+         </section>
+      </main>
+
+      <style>
+         #activo[aria-checked='true'] .knob {
+            transform: translateX(1.75rem);
+         }
+      </style>
+
+      <script>
+         const API = '/api/banner';
+         const $ = (id) => document.getElementById(id);
+         const fields = $('fields');
+         const toggle = $('activo');
+         const estado = $('estado');
+         const url = $('url');
+         const urlError = $('url-error');
+         const mensaje = $('mensaje');
+         const actualizado = $('actualizado');
+         const guardar = $('guardar');
+
+         const isOn = () => toggle.getAttribute('aria-checked') === 'true';
+
+         function setToggle(on) {
+            toggle.setAttribute('aria-checked', String(on));
+            estado.textContent = on ? 'Encendido: se muestra en app y sitio web' : 'Apagado: no se muestra';
+         }
+
+         function showMessage(text, type) {
+            mensaje.textContent = text;
+            mensaje.className = `mt-4 min-h-[1.25rem] text-sm ${type === 'error' ? 'text-red-400' : 'text-emerald-400'}`;
+         }
+
+         function showUrlError(text) {
+            urlError.textContent = text || '';
+            urlError.classList.toggle('hidden', !text);
+            url.setAttribute('aria-invalid', text ? 'true' : 'false');
+         }
+
+         function render(banner) {
+            setToggle(Boolean(banner?.activo));
+            url.value = banner?.url_redireccion ?? '';
+            actualizado.textContent = banner?.updated_at
+               ? `Última actualización: ${new Date(banner.updated_at).toLocaleString('es-MX')}`
+               : '';
+         }
+
+         function validateUrl(value, required) {
+            if (!value) return required ? 'Escribe la URL de redirección para encender el banner.' : '';
+            try {
+               const u = new URL(value);
+               if (u.protocol !== 'https:' && u.protocol !== 'http:') return 'La URL debe empezar con https:// o http://.';
+            } catch {
+               return 'La URL no es válida. Ejemplo: https://movapp.org/promo';
+            }
+            return '';
+         }
+
+         async function load() {
+            try {
+               const res = await fetch(API, { cache: 'no-store' });
+               const data = await res.json();
+               if (!res.ok || !data.success) throw new Error(data.message || 'Error al cargar');
+               render(data.banner);
+               fields.disabled = false;
+            } catch (err) {
+               estado.textContent = 'Sin datos';
+               showMessage(`No se pudo cargar el estado del banner. ${err.message}. Recarga la página.`, 'error');
+            }
+         }
+
+         toggle.addEventListener('click', () => {
+            setToggle(!isOn());
+            showMessage('', 'ok');
+         });
+         url.addEventListener('input', () => showUrlError(''));
+
+         $('banner-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const activo = isOn();
+            const value = url.value.trim();
+            const error = validateUrl(value, activo);
+            showUrlError(error);
+            if (error) {
+               url.focus();
+               return;
+            }
+
+            guardar.disabled = true;
+            guardar.textContent = 'Guardando…';
+            try {
+               const res = await fetch(API, {
+                  method: 'PUT',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ activo, url_redireccion: value || null }),
+               });
+               const data = await res.json().catch(() => ({}));
+               if (!res.ok || !data.success) {
+                  const detail = data.errors?.map((x) => x.msg).join('. ') || data.message || `Error ${res.status}`;
+                  throw new Error(detail);
+               }
+               render(data.banner);
+               showMessage(activo ? 'Guardado. El banner está encendido.' : 'Guardado. El banner está apagado.', 'ok');
+            } catch (err) {
+               showMessage(`No se guardó: ${err.message}`, 'error');
+            } finally {
+               guardar.disabled = false;
+               guardar.textContent = 'Guardar';
+            }
+         });
+
+         load();
+      </script>
+   </body>
+</html>
