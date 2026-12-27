@@ -4,7 +4,7 @@ Panel interno para encender/apagar el banner que muestran la app y el sitio web 
 
 - Astro + Tailwind, sitio estático en Netlify (funciona en el plan gratuito).
 - Acceso con **una contraseña**, guardada solo en la variable de entorno `BANNER_ADMIN_PASSWORD` de Netlify. Sin usuarios ni tabla en BD.
-- `netlify/functions/login.mjs` valida la contraseña y entrega un token firmado. El panel lo guarda solo en memoria: recargar la página, abrir otra pestaña o cerrar el navegador vuelve a pedir la contraseña (además vence a las 8 h).
+- `netlify/functions/login.mjs` valida la contraseña y entrega una cookie de sesión firmada (HttpOnly, 8 h). Recargar la página no vuelve a pedir la contraseña; sí al vencer las 8 h o al presionar "Cerrar sesión".
 - `netlify/functions/banner.mjs` exige esa sesión y hace de proxy a `movapp-backend` (`GET` / `PUT /banner`) agregando el header `x-api-key`. La API key nunca llega al navegador.
 
 ## Variables de entorno (Netlify > Site configuration > Environment variables)
@@ -15,7 +15,7 @@ Panel interno para encender/apagar el banner que muestran la app y el sitio web 
 | `BANNER_ADMIN_API_KEY` | Igual a `BANNER_ADMIN_API_KEY` del backend del ambiente |
 | `BACKEND_URL` | URL base del backend, sin barra final. Stage: `https://api-stage.movapp.com.mx` |
 
-Cambiar `BANNER_ADMIN_PASSWORD` (y redesplegar) invalida todas las sesiones abiertas.
+Cambiar `BANNER_ADMIN_PASSWORD` (y redesplegar) cierra todas las sesiones abiertas.
 
 ## Local
 

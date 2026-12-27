@@ -119,9 +119,6 @@ import '../styles/global.css';
       <script>
          const API = '/api/banner';
          const LOGIN = '/api/login';
-         // Token solo en memoria: al recargar la página se pierde y se vuelve a pedir la contraseña
-         let token = null;
-         const authHeaders = () => (token ? { authorization: `Bearer ${token}` } : {});
          const $ = (id) => document.getElementById(id);
          const loginView = $('login-view');
          const panelView = $('panel-view');
@@ -175,7 +172,6 @@ import '../styles/global.css';
          }
 
          function showLogin(message) {
-            token = null;
             panelView.classList.add('hidden');
             loginView.classList.remove('hidden');
             fields.disabled = true;
@@ -190,6 +186,17 @@ import '../styles/global.css';
             panelView.classList.remove('hidden');
             showMessage('', 'ok');
             load();
+         }
+
+         async function init() {
+            try {
+               const res = await fetch(LOGIN, { cache: 'no-store' });
+               const data = await res.json();
+               if (!res.ok) throw new Error(data.message || `Error ${res.status}`);
+               data.authenticated ? showPanel() : showLogin();
+            } catch (err) {
+               showLogin(`No se pudo verificar la sesión. ${err.message}`);
+            }
          }
 
          $('login-form').addEventListener('submit', async (e) => {
@@ -209,8 +216,7 @@ import '../styles/global.css';
                   body: JSON.stringify({ password: password.value }),
                });
                const data = await res.json().catch(() => ({}));
-               if (!res.ok || !data.success || !data.token) throw new Error(data.message || `Error ${res.status}`);
-               token = data.token;
+               if (!res.ok || !data.success) throw new Error(data.message || `Error ${res.status}`);
                password.value = '';
                password.setAttribute('aria-invalid', 'false');
                showPanel();
@@ -230,11 +236,14 @@ import '../styles/global.css';
             loginError.classList.add('hidden');
          });
 
-         $('salir').addEventListener('click', () => showLogin());
+         $('salir').addEventListener('click', async () => {
+            await fetch(LOGIN, { method: 'DELETE' }).catch(() => {});
+            showLogin();
+         });
 
          async function load() {
             try {
-               const res = await fetch(API, { cache: 'no-store', headers: authHeaders() });
+               const res = await fetch(API, { cache: 'no-store' });
                if (res.status === 401) return showLogin('Tu sesión expiró. Vuelve a entrar.');
                const data = await res.json();
                if (!res.ok || !data.success) throw new Error(data.message || 'Error al cargar');
@@ -268,7 +277,7 @@ import '../styles/global.css';
             try {
                const res = await fetch(API, {
                   method: 'PUT',
-                  headers: { 'content-type': 'application/json', ...authHeaders() },
+                  headers: { 'content-type': 'application/json' },
                   body: JSON.stringify({ activo, url_redireccion: value || null }),
                });
                if (res.status === 401) return showLogin('Tu sesión expiró. Vuelve a entrar.');
@@ -287,7 +296,7 @@ import '../styles/global.css';
             }
          });
 
-         showLogin();
+         init();
       </script>
    </body>
 </html>
