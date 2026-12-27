@@ -1,5 +1,5 @@
 // Proxy entre el panel y movapp-backend.
-// Exige la cookie de sesión del panel (ver login.mjs) y agrega la API key
+// Exige el token de sesión del panel (ver login.mjs) y agrega la API key
 // (BANNER_ADMIN_API_KEY), que vive solo en las variables de Netlify:
 // el navegador nunca la ve.
 //

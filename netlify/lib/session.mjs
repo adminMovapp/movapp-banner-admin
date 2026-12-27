@@ -1,13 +1,14 @@
-// Sesión del panel: cookie firmada con HMAC, sin estado en servidor.
+// Sesión del panel: token firmado con HMAC, sin estado en servidor.
+//
+// El navegador guarda el token solo en memoria de la pestaña (no cookie ni
+// localStorage): recargar, abrir otra pestaña o cerrar el navegador vuelve a
+// pedir la contraseña. El token además vence a las 8 horas.
 //
 // La llave de firma se deriva de BANNER_ADMIN_PASSWORD + BANNER_ADMIN_API_KEY,
-// así que cambiar la contraseña en Netlify invalida todas las sesiones abiertas.
+// así que cambiar la contraseña en Netlify invalida todos los tokens emitidos.
 import crypto from 'node:crypto';
 
-export const COOKIE_NAME = 'banner_session';
 export const SESSION_SECONDS = 8 * 60 * 60; // 8 horas
-
-const b64url = (buf) => buf.toString('base64url');
 
 function signingKey() {
    const password = process.env.BANNER_ADMIN_PASSWORD;
@@ -17,7 +18,7 @@ function signingKey() {
 }
 
 function sign(key, exp) {
-   return b64url(crypto.createHmac('sha256', key).update(`banner:${exp}`).digest());
+   return crypto.createHmac('sha256', key).update(`banner:${exp}`).digest('base64url');
 }
 
 function safeEqual(a, b) {
@@ -33,32 +34,18 @@ export function checkPassword(candidate) {
    return safeEqual(candidate, expected);
 }
 
-function cookieAttrs(req, maxAge) {
-   // Secure siempre, salvo http://localhost (pruebas locales)
-   const isLocalHttp = new URL(req.url).protocol === 'http:';
-   return `Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${isLocalHttp ? '' : '; Secure'}`;
-}
-
-export function createSessionCookie(req) {
-   const key = signingKey();
+/** Emite un token "<exp>.<firma>" válido por SESSION_SECONDS. */
+export function createToken() {
    const exp = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
-   return `${COOKIE_NAME}=${exp}.${sign(key, exp)}; ${cookieAttrs(req, SESSION_SECONDS)}`;
+   return `${exp}.${sign(signingKey(), exp)}`;
 }
 
-export function clearSessionCookie(req) {
-   return `${COOKIE_NAME}=; ${cookieAttrs(req, 0)}`;
-}
-
-/** true si la petición trae una cookie de sesión válida y vigente. */
+/** true si la petición trae "Authorization: Bearer <token>" válido y vigente. */
 export function hasValidSession(req) {
    const key = signingKey();
    if (!key) return false;
-   const raw = (req.headers.get('cookie') || '')
-      .split(';')
-      .map((c) => c.trim())
-      .find((c) => c.startsWith(`${COOKIE_NAME}=`));
-   if (!raw) return false;
-   const [expStr, sig] = raw.slice(COOKIE_NAME.length + 1).split('.');
+   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+   const [expStr, sig] = token.split('.');
    const exp = Number(expStr);
    if (!Number.isInteger(exp) || !sig || exp < Math.floor(Date.now() / 1000)) return false;
    return safeEqual(sig, sign(key, exp));
